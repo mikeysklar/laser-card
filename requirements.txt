@@ -1,0 +1,4 @@
+reedsolo
+numpy
+opencv-python-headless
+fonttools

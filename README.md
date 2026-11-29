@@ -1,0 +1,56 @@
+# laser-card
+
+Store a small file on a black metal business card as a laser-burned dot grid, then read it back from a phone photo.
+
+The encoder gzips the file, adds Reed-Solomon error correction, and lays the bits out as a punch-card style band of dots with corner fiducials, an L finder and timing tracks. The decoder finds the band in a photo, corrects perspective and rotation, samples the grid and restores the original file byte for byte.
+
+![Blue laser test card](docs/testcard-burn.jpg)
+
+## Tested settings
+
+xTool F1 Ultra, 20 W blue diode, black anodized aluminum card blank (about 0.2 mm thick).
+
+| Setting | Value |
+|---|---|
+| Laser | blue, fill engrave, 1 pass |
+| Power | 80% |
+| Speed | 1600 mm/s |
+| Density | 200 lines/cm |
+| Dot pitch | 0.25 mm |
+| Dot size | 80% of pitch (0.20 mm) |
+
+From the test card above:
+
+- 400 to 800 mm/s at 50% and up leaves rainbow heat tint
+- 40% leaves a dull gray film
+- 1300 to 1600 mm/s at 70 to 90% gives clean, even silver
+- 0.25 and 0.30 mm pitch keep dots separate; 0.20 mm looks like it bleeds together (not confirmed at photo resolution)
+
+## Capacity
+
+A 4.6 KB Arduino sketch gzips to about 2 KB and fits in a 69 x 19 mm band at 0.25 mm pitch, with room for a logo.
+
+## Usage
+
+```
+pip install -r requirements.txt
+
+python punchcard.py encode sketch.ino --logo "My Card"
+python punchcard.py decode photo.jpg --debug rectified.png
+```
+
+`encode` writes a card-sized `.svg` and a ready-to-run `.xcs` for xTool Creative Space with the settings above. Override with `--pitch`, `--fill`, `--power`, `--speed`, `--density`, `--thickness`.
+
+For the photo, fill most of the frame with the card (about 6 pixels per cell or more). Rotation, upside down and moderate tilt are handled.
+
+## Files
+
+| File | Purpose |
+|---|---|
+| `punchcard.py` | encoder and decoder |
+| `testcard_xcs.py` | generates the speed x power x pitch test card `.xcs` |
+| `bluelaser_paint_testcard.xcs` / `.svg` | the test card shown above |
+| `tools/simulate.py` | fakes a phone photo from a high-res render, for decoder testing |
+| `lato_glyphs.json` | Lato outlines for test card labels (SIL Open Font License) |
+
+The card text uses Arial Bold and Menlo from macOS system fonts; change `LOGO_FONT` and `CAPTION_FONT` in `punchcard.py` on other systems.
