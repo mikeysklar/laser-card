@@ -4,8 +4,6 @@ Store a small file on a black metal business card as a laser-burned dot grid, th
 
 The encoder gzips the file, adds Reed-Solomon error correction, and lays the bits out as a punch-card style band of dots with corner fiducials, an L finder and timing tracks. The decoder finds the band in a photo, corrects perspective and rotation, samples the grid and restores the original file byte for byte.
 
-![Blue laser test card](docs/testcard-burn.jpg)
-
 ## Tested settings
 
 xTool F1 Ultra, 20 W blue diode, black anodized aluminum card blank (about 0.2 mm thick).
@@ -19,12 +17,22 @@ xTool F1 Ultra, 20 W blue diode, black anodized aluminum card blank (about 0.2 m
 | Dot pitch | 0.25 mm |
 | Dot size | 80% of pitch (0.20 mm) |
 
-From the test card above:
+### How these were picked
+
+The settings come from one burn of the test card made by `testcard_xcs.py` (`bluelaser_paint_testcard.xcs`). The speed and power range was centered on the few published 20 W blue diode numbers for black anodized cards.
+
+![Burned test card](docs/testcard-burn.jpg)
+
+- Grid: speed down the side (400 to 1600 mm/s), power across the top (40 to 90%). Each cell is a solid patch on the left and a 0.20 mm checkerboard on the right.
+- Right column: 0.20, 0.25 and 0.30 mm dot pitch at 60%, 1000 mm/s.
+- Bottom row: dot size 70/80/90% of pitch, then density 150/200/300 lines/cm.
+
+What it showed:
 
 - 400 to 800 mm/s at 50% and up leaves rainbow heat tint
 - 40% leaves a dull gray film
-- 1300 to 1600 mm/s at 70 to 90% gives clean, even silver
-- 0.25 and 0.30 mm pitch keep dots separate; 0.20 mm looks like it bleeds together (not confirmed at photo resolution)
+- 1300 to 1600 mm/s at 70 to 90% gives clean, even silver, so 80% at 1600 mm/s
+- 0.25 and 0.30 mm pitch keep dots separate; 0.20 mm looks like it bleeds together (not confirmed at photo resolution), so 0.25 mm
 
 ## Capacity
 
