@@ -4,9 +4,18 @@ Store a small file on a black metal business card as a laser-burned dot grid, th
 
 The encoder gzips the file, adds Reed-Solomon error correction, and lays the bits out as a punch-card style band of dots with corner fiducials, an L finder and timing tracks. The decoder finds the band in a photo, corrects perspective and rotation, samples the grid and restores the original file byte for byte.
 
-## Tested settings
+## Setup
 
-xTool F1 Ultra, 20 W blue diode, black anodized aluminum card blank (about 0.2 mm thick).
+| | |
+|---|---|
+| Laser | xTool F1 Ultra (galvo), 20 W blue diode only. The fiber laser was not used. |
+| Software | xTool Creative Space, opening the `.xcs` files from this repo |
+| Material | Black metallic business card blank, 85.6 x 54 mm, about 0.2 mm thick |
+| Process | Fill engrave that removes the black surface layer to show bright metal. Nothing is cut. |
+
+Other lasers, cards and coatings will need their own test burn. Start from [`bluelaser_paint_testcard.xcs`](bluelaser_paint_testcard.xcs).
+
+## Tested settings
 
 | Setting | Value |
 |---|---|
@@ -19,7 +28,7 @@ xTool F1 Ultra, 20 W blue diode, black anodized aluminum card blank (about 0.2 m
 
 ### How these were picked
 
-The settings come from one burn of the test card made by `testcard_xcs.py` (`bluelaser_paint_testcard.xcs`). The speed and power range was centered on the few published 20 W blue diode numbers for black anodized cards.
+The settings come from one burn of the test card [`bluelaser_paint_testcard.xcs`](bluelaser_paint_testcard.xcs) (preview: [`.svg`](bluelaser_paint_testcard.svg)). Open it in xTool Creative Space to see the power, speed and density set on each patch, or regenerate it with `testcard_xcs.py`. It is laid out for the card's top-left corner at the canvas origin and set to blue laser and 0.2 mm material thickness. The speed and power range was centered on the few published 20 W blue diode numbers for black anodized cards.
 
 ![Burned test card](docs/testcard-burn.jpg)
 
