@@ -117,20 +117,23 @@ def path_display(d, z, group):
     return o
 
 
-def settings(kind, power, speed, density):
+def settings(kind, power, speed, density, source="blue"):
+    """source: "blue" (455 nm diode) or "red" (xTool's name for the 1064 nm fiber)."""
     return {
         "isFill": True, "type": kind, "processingType": "FILL_VECTOR_ENGRAVING",
         "data": {
-            "VECTOR_CUTTING": {"materialType": "customize", "planType": "blue", "parameter": {"customize": {
-                "processingLightSource": "blue", "power": 1, "speed": 16, "repeat": 1,
+            "VECTOR_CUTTING": {"materialType": "customize", "planType": source, "parameter": {"customize": {
+                "processingLightSource": source, "power": 1, "speed": 16, "repeat": 1,
                 "enableKerf": False, "kerfDistance": 0, "enableBreakPoint": False,
                 "breakPointSize": 0.5, "breakPointCount": 2, "breakPointMode": "count",
                 "breakPointDistance": 100, "breakPointPower": 0, "frequency": 30}}},
-            "VECTOR_ENGRAVING": {"materialType": "customize", "planType": "blue", "parameter": {"customize": {
-                "processingLightSource": "blue", "power": 1, "speed": 20, "repeat": 1,
+            "VECTOR_ENGRAVING": {"materialType": "customize", "planType": source, "parameter": {"customize": {
+                "processingLightSource": source, "power": 1, "speed": 20, "repeat": 1,
                 "frequency": 30, "enableKerf": False, "kerfDistance": 0}}},
-            "FILL_VECTOR_ENGRAVING": {"materialType": "customize", "planType": "official", "parameter": {"customize": {
-                "processingLightSource": "blue", "power": power, "speed": speed, "repeat": 1,
+            "FILL_VECTOR_ENGRAVING": {"materialType": "customize",
+                                      "planType": "official" if source == "blue" else source,
+                                      "parameter": {"customize": {
+                "processingLightSource": source, "power": power, "speed": speed, "repeat": 1,
                 "density": density, "bitmapScanMode": "zMode", "dotDuration": 10, "frequency": 30}}},
         },
         "processIgnore": False,
@@ -184,14 +187,14 @@ def build():
     return items
 
 
-def write_xcs(items, out, title, thickness):
+def write_xcs(items, out, title, thickness, source="blue"):
     group = "g-" + str(uuid.uuid4())
     canvas_id = str(uuid.uuid4())
     displays, smap = [], []
     for z, (d, p, s, dens) in enumerate(items, start=1):
         o = path_display(d, z, group)
         displays.append(o)
-        smap.append([o["id"], settings("PATH", p, s, dens)])
+        smap.append([o["id"], settings("PATH", p, s, dens, source)])
     now = int(time.time() * 1000)
     doc = {
         "xtool_trace_id": str(uuid.uuid4()),
