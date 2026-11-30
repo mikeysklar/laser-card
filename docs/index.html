@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>laser-card decoder</title>
+<meta name="description" content="Read a file back from a photo of a laser-burned laser-card business card.">
+<style>
+  :root {
+    --bg: #f6f6f4; --fg: #1b1b1a; --muted: #6b6b66; --card: #fff; --line: #deded9;
+    --accent: #1f6feb; --accent-fg: #fff; --ok: #1a7f37; --bad: #c62828; --code-bg: #f0f0ec;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #121212; --fg: #ececea; --muted: #9a9a94; --card: #1c1c1b; --line: #2e2e2c;
+      --accent: #4c8dff; --accent-fg: #fff; --ok: #4cc06a; --bad: #ff6b6b; --code-bg: #171716;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  }
+  main { max-width: 760px; margin: 0 auto; padding: 28px 16px 48px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px; margin-bottom: 16px; }
+  .drop { border: 2px dashed var(--line); border-radius: 10px; padding: 22px 14px; text-align: center; transition: border-color .15s; }
+  .drop.over { border-color: var(--accent); }
+  .buttons { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-bottom: 10px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line); background: var(--card);
+    color: var(--fg); padding: 10px 16px; border-radius: 8px; font: inherit; font-weight: 600; cursor: pointer;
+  }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .hint { color: var(--muted); font-size: .9rem; margin: 0; }
+  input[type=file] { display: none; }
+  #status { font: 13px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); white-space: pre-wrap; margin: 0; }
+  #status .ok { color: var(--ok); } #status .bad { color: var(--bad); }
+  #preview { display: none; width: 100%; border-radius: 8px; margin-top: 14px; }
+  #result { display: none; }
+  .meta { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0 0 14px; font-size: .95rem; }
+  .meta dt { color: var(--muted); } .meta dd { margin: 0; overflow-wrap: anywhere; }
+  pre.code {
+    background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; padding: 12px; margin: 14px 0 0;
+    max-height: 60vh; overflow: auto; font: 12.5px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; tab-size: 2;
+  }
+  details { color: var(--muted); font-size: .92rem; }
+  details ul { padding-left: 20px; margin: 8px 0 0; }
+  a { color: var(--accent); }
+  footer { color: var(--muted); font-size: .85rem; margin-top: 24px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>laser-card decoder</h1>
+  <p class="sub">Read a file back from a photo of a laser-burned laser-card business card. Everything runs in this page; the photo never leaves your device.</p>
+
+  <section class="panel">
+    <div class="drop" id="drop">
+      <div class="buttons">
+        <button class="btn primary" id="camBtn" type="button">Take photo</button>
+        <button class="btn" id="fileBtn" type="button">Choose photo</button>
+      </div>
+      <p class="hint">or drop an image here</p>
+      <input type="file" id="cam" accept="image/*" capture="environment">
+      <input type="file" id="file" accept="image/*">
+    </div>
+    <img id="preview" alt="Photo being decoded">
+  </section>
+
+  <section class="panel" id="statusPanel" style="display:none"><pre id="status"></pre></section>
+
+  <section class="panel" id="result">
+    <dl class="meta" id="meta"></dl>
+    <div class="buttons" style="justify-content:flex-start">
+      <button class="btn primary" id="saveBtn" type="button">Download file</button>
+      <button class="btn" id="copyBtn" type="button">Copy text</button>
+    </div>
+    <pre class="code" id="code"></pre>
+  </section>
+
+  <details class="panel">
+    <summary>Tips for a good photo</summary>
+    <ul>
+      <li>Fill most of the frame with the card, held flat.</li>
+      <li>Avoid glare and reflections across the dots: tilt the card slightly away from bright lights.</li>
+      <li>Any rotation works, including upside down.</li>
+      <li>If it fails, step back a little so the whole card is sharp, and try again.</li>
+    </ul>
+  </details>
+
+  <footer>Source and card files: <a href="https://github.com/mikeysklar/laser-card">github.com/mikeysklar/laser-card</a></footer>
+</main>
+
+<script type="module">
+import { decodeGray, DecodeError } from "./decoder.js";
+
+const MAX_SIDE = 3200; // px; ~7 px per cell on a card filling the frame
+const $ = (id) => document.getElementById(id);
+let result = null;
+
+function log(msg, cls) {
+  $("statusPanel").style.display = "";
+  const line = document.createElement("div");
+  line.textContent = msg;
+  if (cls) line.className = cls;
+  $("status").appendChild(line);
+}
+
+async function toGray(file, maxSide) {
+  const bmp = await createImageBitmap(file); // applies EXIF orientation
+  const s = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
+  const w = Math.round(bmp.width * s), h = Math.round(bmp.height * s);
+  const cv = document.createElement("canvas");
+  cv.width = w; cv.height = h;
+  const ctx = cv.getContext("2d", { willReadFrequently: true });
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(bmp, 0, 0, w, h);
+  const srcW = bmp.width, srcH = bmp.height;
+  bmp.close();
+  const px = ctx.getImageData(0, 0, w, h).data;
+  const gray = new Uint8Array(w * h);
+  for (let i = 0, j = 0; i < gray.length; i++, j += 4)
+    gray[i] = (px[j] * 299 + px[j + 1] * 587 + px[j + 2] * 114 + 500) / 1000;
+  return { gray, w, h, srcW, srcH };
+}
+
+function showResult(r) {
+  result = r;
+  const text = new TextDecoder("utf-8", { fatal: false }).decode(r.data);
+  const isText = !r.data.includes(0);
+  const meta = [
+    ["file", r.name], ["size", `${r.data.length.toLocaleString()} bytes, CRC ok`],
+    ["corrected", `${r.fixed} of up to ${r.capacity} bytes`], ["photo", `${r.cellPx.toFixed(1)} px per cell`],
+  ];
+  $("meta").replaceChildren(...meta.flatMap(([k, v]) => {
+    const dt = document.createElement("dt"), dd = document.createElement("dd");
+    dt.textContent = k; dd.textContent = v; return [dt, dd];
+  }));
+  $("code").textContent = isText ? text : "(binary file, use Download)";
+  $("copyBtn").style.display = isText ? "" : "none";
+  $("result").style.display = "block";
+  $("result").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+async function handle(file) {
+  if (!file) return;
+  $("status").replaceChildren();
+  $("result").style.display = "none";
+  const url = URL.createObjectURL(file);
+  $("preview").src = url;
+  $("preview").style.display = "block";
+  for (const b of ["camBtn", "fileBtn"]) $(b).disabled = true;
+  try {
+    log("reading photo...");
+    const img = await toGray(file, MAX_SIDE);
+    log(`photo ${img.srcW} x ${img.srcH}, decoding at ${img.w} x ${img.h}`);
+    await new Promise((r) => setTimeout(r, 30)); // let the page paint
+    const t = performance.now();
+    const r = await decodeGray(img.gray, img.w, img.h, (m) => log(m));
+    log(`decoded in ${((performance.now() - t) / 1000).toFixed(1)} s: ${r.name}, ${r.data.length} bytes`, "ok");
+    showResult(r);
+  } catch (e) {
+    log(e instanceof DecodeError ? `could not decode: ${e.message}` : `error: ${e.message}`, "bad");
+    log("Try again with the card filling more of the frame and no glare on the dots.");
+  } finally {
+    for (const b of ["camBtn", "fileBtn"]) $(b).disabled = false;
+  }
+}
+
+$("camBtn").onclick = () => $("cam").click();
+$("fileBtn").onclick = () => $("file").click();
+$("cam").onchange = (e) => handle(e.target.files[0]);
+$("file").onchange = (e) => handle(e.target.files[0]);
+const drop = $("drop");
+drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
+drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove("over"); handle(e.dataTransfer.files[0]); });
+
+$("saveBtn").onclick = () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([result.data], { type: "application/octet-stream" }));
+  a.download = result.name || "card.bin";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+};
+$("copyBtn").onclick = async () => {
+  await navigator.clipboard.writeText(new TextDecoder().decode(result.data));
+  $("copyBtn").textContent = "Copied";
+  setTimeout(() => ($("copyBtn").textContent = "Copy text"), 1500);
+};
+</script>
+</body>
+</html>
